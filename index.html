@@ -29,10 +29,13 @@ select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #2a3a
 .card-badge.strength { background: #3498db33; color: #3498db; }
 .card-badge.weakness { background: #e74c3c33; color: #e74c3c; }
 .card-meta { font-size: 11px; color: #888; margin-bottom: 10px; }
-.seq { font-size: 12px; color: #ccc; margin: 6px 0; padding: 6px 8px; background: #0f1923; border-radius: 4px; line-height: 1.5; }
+.seq { font-size: 12px; color: #ccc; margin: 6px 0; padding: 6px 8px; background: #0f1923; border-radius: 4px; line-height: 1.5; cursor: pointer; }
+.seq.active { background: #1a2f3f; border: 1px solid #e94560; }
 .seq .arrow { color: #e94560; font-weight: bold; }
 .seq .opp { color: #888; font-style: italic; }
 .seq .meta { color: #666; font-size: 10px; display: block; margin-top: 2px; }
+.seq .seq-num { display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; background: #e94560; color: #fff; font-size: 9px; font-weight: bold; margin-right: 2px; vertical-align: middle; opacity: 0; }
+.seq.active .seq-num { opacity: 1; }
 .seq-container { max-height: 280px; overflow-y: auto; border-radius: 6px; }
 .nav-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
 .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; cursor: pointer; }
@@ -317,6 +320,7 @@ function renderTeam(team) {
 
 function showCardAt(idx) {
   document.querySelectorAll('.seq-overlay').forEach(e => e.remove());
+  document.querySelectorAll('.seq.active').forEach(e => e.classList.remove('active'));
   currentIdx = idx;
   const s = currentStates[idx];
   const team = currentTeam;
@@ -361,7 +365,7 @@ function showCardAt(idx) {
       const notRostered = isOwnTeamState && roster.length > 0 && !roster.includes(player);
       const playerHtml = notRostered ? `<span style="color:#e74c3c">${player}</span>` : player;
       const duelHtml = duel ? ` <span class="opp">(${duel})</span>` : '';
-      html += `<div class="seq" onclick="plotSeq(${s.gx},${s.gy},${pgx},${pgy},${ngx},${ngy})" style="cursor:pointer">${prev} <span class="arrow">→</span> ${playerHtml} ${l2}${duelHtml} <span class="arrow">→</span> ${next}<span class="meta">vs ${opponent} · ${comp}</span></div>`;
+      html += `<div class="seq" onclick="plotSeqClick(this,${s.gx},${s.gy},${pgx},${pgy},${ngx},${ngy})"><span class="seq-num">1</span>${prev} <span class="arrow">→</span> <span class="seq-num">2</span>${playerHtml} ${l2}${duelHtml} <span class="arrow">→</span> <span class="seq-num">3</span>${next}<span class="meta">vs ${opponent} · ${comp}</span></div>`;
     });
     html += '</div>';
   } else {
@@ -458,13 +462,16 @@ function plotSeq(cx, cy, px, py, nx, ny) {
     {x: nx, y: ny, label: '3'}
   ].filter(p => p.x >= 0 && p.y >= 0);
 
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  points.forEach(p => { p.cx = clamp(p.x * 10 - 0.5, 4, 116); p.cy = clamp(p.y * 10 - 0.5, 4, 76); });
+
   // Draw arrows between consecutive points in different grid cells
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i], b = points[i+1];
     if (a.x !== b.x || a.y !== b.y) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', a.x * 10 - 0.5); line.setAttribute('y1', a.y * 10 - 0.5);
-      line.setAttribute('x2', b.x * 10 - 0.5); line.setAttribute('y2', b.y * 10 - 0.5);
+      line.setAttribute('x1', a.cx); line.setAttribute('y1', a.cy);
+      line.setAttribute('x2', b.cx); line.setAttribute('y2', b.cy);
       line.setAttribute('stroke', '#fff'); line.setAttribute('stroke-width', '0.8');
       line.setAttribute('stroke-dasharray', '2,1'); line.setAttribute('opacity', '0.8');
       line.setAttribute('marker-end', 'url(#seq-arrow)');
@@ -475,11 +482,11 @@ function plotSeq(cx, cy, px, py, nx, ny) {
   // Draw numbered circles
   points.forEach(p => {
     const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circle.setAttribute('cx', p.x * 10 - 0.5); circle.setAttribute('cy', p.y * 10 - 0.5);
+    circle.setAttribute('cx', p.cx); circle.setAttribute('cy', p.cy);
     circle.setAttribute('r', '3'); circle.setAttribute('fill', '#e94560'); circle.setAttribute('opacity', '0.9');
     g.appendChild(circle);
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    text.setAttribute('x', p.x * 10 - 0.5); text.setAttribute('y', p.y * 10 + 1);
+    text.setAttribute('x', p.cx); text.setAttribute('y', p.cy + 1.2);
     text.setAttribute('text-anchor', 'middle'); text.setAttribute('fill', '#fff');
     text.setAttribute('font-size', '3.5'); text.setAttribute('font-weight', 'bold');
     text.textContent = p.label;
@@ -487,6 +494,12 @@ function plotSeq(cx, cy, px, py, nx, ny) {
   });
 
   svg.appendChild(g);
+}
+
+function plotSeqClick(el, cx, cy, px, py, nx, ny) {
+  document.querySelectorAll('.seq.active').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  plotSeq(cx, cy, px, py, nx, ny);
 }
 </script>
 </body>
